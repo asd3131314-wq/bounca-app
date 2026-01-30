@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<title>反彈路徑計算器</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="反彈路徑">
+<style>
+  body {
+    background:#111;
+    color:#fff;
+    font-family:sans-serif;
+    text-align:center;
+  }
+  canvas {
+    background:#222;
+    border:2px solid #555;
+    touch-action:none;
+  }
+  input {
+    width:60px;
+    font-size:16px;
+  }
+</style>
+</head>
+<body>
+
+<h2>反彈路徑模擬</h2>
+反彈次數：
+<input id="bounceCount" type="number" value="10" min="1" max="50">
+<br><br>
+<canvas id="game" width="360" height="600"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let startX = null, startY = null;
+let dirX = 0, dirY = 0;
+let dragging = false;
+const step = 5;
+
+// 障礙物（可自行修改）
+const obstacles = [
+  {x:80, y:150, w:80, h:40},
+  {x:200, y:320, w:100, h:50}
+];
+
+function drawObstacles() {
+  ctx.fillStyle = "#aa3333";
+  obstacles.forEach(o => ctx.fillRect(o.x, o.y, o.w, o.h));
+}
+
+function normalize(x, y) {
+  const len = Math.hypot(x, y);
+  return len === 0 ? [0,0] : [x/len, y/len];
+}
+
+function drawPath() {
+  let bounces = parseInt(document.getElementById("bounceCount").value);
+  let cx = startX, cy = startY;
+  let dx = dirX, dy = dirY;
+
+  ctx.strokeStyle = "#00ffff";
+  ctx.lineWidth = 3;
+
+  for (let i=0; i<bounces; i++) {
+    let px = cx, py = cy;
+
+    while (true) {
+      px = cx; py = cy;
+      cx += dx * step;
+      cy += dy * step;
+
+      // 邊界
+      if (cx <= 0 || cx >= canvas.width) {
+        dx = -dx;
+        break;
+      }
+      if (cy <= 0 || cy >= canvas.height) {
+        dy = -dy;
+        break;
+      }
+
+      // 障礙物
+      let hit = false;
+      for (const o of obstacles) {
+        if (cx >= o.x && cx <= o.x+o.w &&
+            cy >= o.y && cy <= o.y+o.h) {
+
+          if (Math.abs(cx - px) > Math.abs(cy - py))
+            dx = -dx;
+          else
+            dy = -dy;
+
+          hit = true;
+          break;
+        }
+      }
+      if (hit) break;
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(cx, cy);
+    ctx.stroke();
+  }
+}
+
+canvas.addEventListener("pointerdown", e => {
+  const rect = canvas.getBoundingClientRect();
+  startX = e.clientX - rect.left;
+  startY = e.clientY - rect.top;
+  dragging = true;
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  drawObstacles();
+  ctx.fillStyle="#0f0";
+  ctx.beginPath();
+  ctx.arc(startX, startY, 5, 0, Math.PI*2);
+  ctx.fill();
+});
+
+canvas.addEventListener("pointermove", e => {
+  if (!dragging) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  drawObstacles();
+
+  ctx.strokeStyle="#888";
+  ctx.beginPath();
+  ctx.moveTo(startX, startY);
+  ctx.lineTo(x, y);
+  ctx.stroke();
+});
+
+canvas.addEventListener("pointerup", e => {
+  dragging = false;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+
+  [dirX, dirY] = normalize(x - startX, y - startY);
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  drawObstacles();
+  drawPath();
+});
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js");
+}
+</script>
+</body>
+</html>
